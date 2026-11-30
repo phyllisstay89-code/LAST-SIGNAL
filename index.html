@@ -169,6 +169,7 @@
     }
 
     .char-slot img {
+      display: block;
       max-height: 265px;
       width: auto;
       max-width: 100%;
@@ -344,11 +345,11 @@
 
       <div class="characters-layer">
         <div class="char-slot speaking" id="maleSlot">
-          <img id="maleImg" alt="男主角" />
+          <img id="maleImg" src="./male.png" alt="男主角" onerror="if(!this.dataset.tried){this.dataset.tried='1';this.src='./male.jpg';}" />
           <div class="char-name-tag">雷恩（男主角）</div>
         </div>
         <div class="char-slot" id="femaleSlot">
-          <img id="femaleImg" alt="女主角" />
+          <img id="femaleImg" src="./female.png" alt="女主角" onerror="if(!this.dataset.tried){this.dataset.tried='1';this.src='./female.jpg';}" />
           <div class="char-name-tag">艾琳（女主角）</div>
         </div>
       </div>
@@ -387,9 +388,6 @@
   </div>
 
   <script>
-    const MALE_CANDIDATES = ["male.png", "male.jpg", "26-11月-30-09-09-28-16.jpg"];
-    const FEMALE_CANDIDATES = ["female.png", "female.jpg", "26-11月-30-09-09-13-24.jpg"];
-
     const state = {
       stage: 0,
       energy: 100,
@@ -403,17 +401,6 @@
     const maleImg = document.getElementById("maleImg");
     const femaleImg = document.getElementById("femaleImg");
 
-    function setDirectImage(imgEl, candidates, idx = 0) {
-      if (idx >= candidates.length) return;
-      imgEl.onload = () => {
-        imgEl.style.display = "block";
-      };
-      imgEl.onerror = () => {
-        setDirectImage(imgEl, candidates, idx + 1);
-      };
-      imgEl.src = candidates[idx];
-    }
-
     function loadLocalChar(event, role) {
       const file = event.target.files[0];
       if (!file) return;
@@ -421,13 +408,9 @@
       reader.onload = (e) => {
         const target = role === "male" ? maleImg : femaleImg;
         target.src = e.target.result;
-        target.style.display = "block";
       };
       reader.readAsDataURL(file);
     }
-
-    setDirectImage(maleImg, MALE_CANDIDATES);
-    setDirectImage(femaleImg, FEMALE_CANDIDATES);
 
     function setSpeaker(role, name, text, buttons = []) {
       document.getElementById("maleSlot").classList.toggle("speaking", role === "male");
@@ -719,4 +702,47 @@
               } else {
                 showEnding(
                   "結局 B：孤獨的守望",
-                  "訊
+                  "訊號微弱地傳了出去，但缺乏足夠能源或完整資料，兩人決定繼續守望等待下一次機會。",
+                  true
+                );
+              }
+            }
+          },
+          {
+            label: "啟動高功率脈衝清除干擾並封存",
+            onClick: () => {
+              showEnding(
+                "結局 C：失控的迴響",
+                "高功率脈衝引發設備過載，雖然切斷了未知干擾，但發射器也在火花中損毀。",
+                false
+              );
+            }
+          }
+        ]
+      );
+    }
+
+    function showEnding(title, desc, isWin) {
+      const overlay = document.getElementById("modalOverlay");
+      const box = document.getElementById("modalContent");
+      box.innerHTML = `
+        <h2 style="color: ${isWin ? "var(--success)" : "var(--danger)"}">${title}</h2>
+        <p style="line-height:1.6;">${desc}</p>
+        <p style="font-size:13px; color:var(--text-muted);">剩餘能源：${state.energy}%｜已收集物品：${state.items.length} 項</p>
+        <button class="btn btn-primary" onclick="closeModal(); startGame();">重新開始遊戲</button>
+      `;
+      overlay.classList.add("active");
+    }
+
+    function openStageModal() {
+      startGame();
+    }
+
+    function closeModal() {
+      document.getElementById("modalOverlay").classList.remove("active");
+    }
+
+    drawScene();
+  </script>
+</body>
+</html>
