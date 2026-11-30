@@ -43,7 +43,6 @@
       position: relative;
     }
 
-    /* 頂部狀態列 */
     .hud-top {
       display: flex;
       flex-wrap: wrap;
@@ -117,7 +116,6 @@
       font-size: 15px;
     }
 
-    /* 任務提示列 */
     .mission-banner {
       padding: 9px 18px;
       background: rgba(14, 116, 144, 0.22);
@@ -128,7 +126,6 @@
       z-index: 30;
     }
 
-    /* 主舞台 */
     .stage {
       position: relative;
       min-height: 520px;
@@ -146,7 +143,6 @@
       z-index: 1;
     }
 
-    /* 角色立繪層：獨立顯示且不被介面遮擋 */
     .characters-layer {
       position: relative;
       z-index: 10;
@@ -189,7 +185,6 @@
       color: var(--accent);
     }
 
-    /* 場景互動熱點區 */
     .hotspots {
       position: relative;
       z-index: 15;
@@ -219,7 +214,6 @@
       cursor: default;
     }
 
-    /* 對話與背包區 */
     .bottom-panel {
       position: relative;
       z-index: 20;
@@ -287,7 +281,6 @@
       gap: 6px;
     }
 
-    /* 覆蓋層（開始 / 密碼鎖 / 頻率解謎 / 結局） */
     .overlay {
       position: fixed;
       inset: 0;
@@ -389,15 +382,13 @@
     </div>
   </div>
 
-  <!-- 彈窗：密碼鎖 / 頻率解謎 / 結局 -->
   <div class="overlay" id="modalOverlay">
     <div class="modal" id="modalContent"></div>
   </div>
 
   <script>
-    // 預設嘗試載入附加圖片；若環境限制無法直接讀取，可使用右下角「換男角圖/換女角圖」選取本機圖片
-    const MALE_SRC = "male.jpg";
-    const FEMALE_SRC = "female.jpg";
+    const MALE_CANDIDATES = ["male.png", "male.jpg", "26-11月-30-09-09-28-16.jpg"];
+    const FEMALE_CANDIDATES = ["female.png", "female.jpg", "26-11月-30-09-09-13-24.jpg"];
 
     const state = {
       stage: 0,
@@ -406,40 +397,21 @@
       clue1: false,
       clue2: false,
       doorUnlocked: false,
-      freqSolved: false,
-      checked: {}
+      freqSolved: false
     };
 
     const maleImg = document.getElementById("maleImg");
     const femaleImg = document.getElementById("femaleImg");
 
-    function applyTransparentBg(imgEl, src) {
-      const temp = new Image();
-      temp.crossOrigin = "anonymous";
-      temp.onload = () => {
-        const c = document.createElement("canvas");
-        c.width = temp.width;
-        c.height = temp.height;
-        const ctx = c.getContext("2d");
-        ctx.drawImage(temp, 0, 0);
-        try {
-          const imgData = ctx.getImageData(0, 0, c.width, c.height);
-          const d = imgData.data;
-          for (let i = 0; i < d.length; i += 4) {
-            if (d[i] > 235 && d[i + 1] > 235 && d[i + 2] > 235) {
-              d[i + 3] = 0;
-            }
-          }
-          ctx.putImageData(imgData, 0, 0);
-          imgEl.src = c.toDataURL("image/png");
-        } catch (e) {
-          imgEl.src = src;
-        }
+    function setDirectImage(imgEl, candidates, idx = 0) {
+      if (idx >= candidates.length) return;
+      imgEl.onload = () => {
+        imgEl.style.display = "block";
       };
-      temp.onerror = () => {
-        imgEl.src = src;
+      imgEl.onerror = () => {
+        setDirectImage(imgEl, candidates, idx + 1);
       };
-      temp.src = src;
+      imgEl.src = candidates[idx];
     }
 
     function loadLocalChar(event, role) {
@@ -447,13 +419,15 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = (e) => {
-        applyTransparentBg(role === "male" ? maleImg : femaleImg, e.target.result);
+        const target = role === "male" ? maleImg : femaleImg;
+        target.src = e.target.result;
+        target.style.display = "block";
       };
       reader.readAsDataURL(file);
     }
 
-    applyTransparentBg(maleImg, MALE_SRC);
-    applyTransparentBg(femaleImg, FEMALE_SRC);
+    setDirectImage(maleImg, MALE_CANDIDATES);
+    setDirectImage(femaleImg, FEMALE_CANDIDATES);
 
     function setSpeaker(role, name, text, buttons = []) {
       document.getElementById("maleSlot").classList.toggle("speaking", role === "male");
@@ -515,7 +489,6 @@
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // 建築剪影與科幻網格
       ctx.strokeStyle = "rgba(56, 189, 248, 0.12)";
       ctx.lineWidth = 1;
       for (let x = 0; x < canvas.width; x += 64) {
@@ -542,7 +515,6 @@
       state.clue2 = false;
       state.doorUnlocked = false;
       state.freqSolved = false;
-      state.checked = {};
       renderInventory();
       changeEnergy(0);
       loadStage1();
@@ -747,47 +719,4 @@
               } else {
                 showEnding(
                   "結局 B：孤獨的守望",
-                  "訊號微弱地傳了出去，但缺乏足夠能源或完整資料，兩人決定繼續守望等待下一次機會。",
-                  true
-                );
-              }
-            }
-          },
-          {
-            label: "啟動高功率脈衝清除干擾並封存",
-            onClick: () => {
-              showEnding(
-                "結局 C：失控的迴響",
-                "高功率脈衝引發設備過載，雖然切斷了未知干擾，但發射器也在火花中損毀。",
-                false
-              );
-            }
-          }
-        ]
-      );
-    }
-
-    function showEnding(title, desc, isWin) {
-      const overlay = document.getElementById("modalOverlay");
-      const box = document.getElementById("modalContent");
-      box.innerHTML = `
-        <h2 style="color: ${isWin ? "var(--success)" : "var(--danger)"}">${title}</h2>
-        <p style="line-height:1.6;">${desc}</p>
-        <p style="font-size:13px; color:var(--text-muted);">剩餘能源：${state.energy}%｜已收集物品：${state.items.length} 項</p>
-        <button class="btn btn-primary" onclick="closeModal(); startGame();">重新開始遊戲</button>
-      `;
-      overlay.classList.add("active");
-    }
-
-    function openStageModal() {
-      startGame();
-    }
-
-    function closeModal() {
-      document.getElementById("modalOverlay").classList.remove("active");
-    }
-
-    drawScene();
-  </script>
-</body>
-</html>
+                  "訊
