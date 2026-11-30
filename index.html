@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LAST SIGNAL：最後訊號</title>
+  <style>
+    :root {
+      --bg-dark: #060a12;
+      --panel-bg: rgba(10, 20, 36, 0.9);
+      --panel-border: rgba(56, 189, 248, 0.35);
+      --accent: #38bdf8;
+      --accent-strong: #0284c7;
+      --text-main: #e2e8f0;
+      --text-muted: #94a3b8;
+      --danger: #f87171;
+      --success: #34d399;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #0f1f38 0%, var(--bg-dark) 75%);
+      color: var(--text-main);
+      font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 12px;
+      overflow-x: hidden;
+    }
+
+    .game-shell {
+      width: 100%;
+      max-width: 1120px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75);
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* 頂部狀態列 */
+    .hud-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 18px;
+      background: rgba(4, 10, 20, 0.95);
+      border-bottom: 1px solid var(--panel-border);
+      position: relative;
+      z-index: 30;
+    }
+
+    .hud-title {
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: var(--accent);
+    }
+
+    .hud-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+      font-size: 14px;
+    }
+
+    .energy-bar-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .energy-bar {
+      width: 110px;
+      height: 10px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+    }
+
+    .energy-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #0284c7, #38bdf8);
+      transition: width 0.3s ease;
+    }
+
+    .btn {
+      background: rgba(2, 132, 199, 0.22);
+      color: var(--text-main);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn:hover {
+      background: var(--accent-strong);
+      color: #fff;
+    }
+
+    .btn-primary {
+      background: var(--accent-strong);
+      color: #fff;
+      font-weight: 700;
+      padding: 10px 22px;
+      font-size: 15px;
+    }
+
+    /* 任務提示列 */
+    .mission-banner {
+      padding: 9px 18px;
+      background: rgba(14, 116, 144, 0.22);
+      border-bottom: 1px solid rgba(56, 189, 248, 0.2);
+      font-size: 14px;
+      color: #bae6fd;
+      position: relative;
+      z-index: 30;
+    }
+
+    /* 主舞台 */
+    .stage {
+      position: relative;
+      min-height: 520px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 16px;
+    }
+
+    canvas#sceneCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    /* 角色立繪層：獨立顯示且不被介面遮擋 */
+    .characters-layer {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      min-height: 290px;
+      padding: 0 12px;
+    }
+
+    .char-slot {
+      width: 190px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: transform 0.25s ease, filter 0.25s ease;
+      filter: brightness(0.78);
+    }
+
+    .char-slot.speaking {
+      transform: translateY(-6px) scale(1.03);
+      filter: brightness(1.08) drop-shadow(0 0 12px rgba(56, 189, 248, 0.45));
+    }
+
+    .char-slot img {
+      max-height: 265px;
+      width: auto;
+      max-width: 100%;
+      object-fit: contain;
+    }
+
+    .char-name-tag {
+      margin-top: 4px;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: rgba(6, 10, 18, 0.85);
+      border: 1px solid var(--panel-border);
+      color: var(--accent);
+    }
+
+    /* 場景互動熱點區 */
+    .hotspots {
+      position: relative;
+      z-index: 15;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin: 10px 0;
+    }
+
+    .hotspot-btn {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid #38bdf8;
+      color: #e0f2fe;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .hotspot-btn:hover:not(:disabled) {
+      background: #0369a1;
+    }
+
+    .hotspot-btn:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    /* 對話與背包區 */
+    .bottom-panel {
+      position: relative;
+      z-index: 20;
+      display: grid;
+      grid-template-columns: 1fr 250px;
+      gap: 14px;
+      margin-top: 8px;
+    }
+
+    @media (max-width: 820px) {
+      .bottom-panel { grid-template-columns: 1fr; }
+      .char-slot { width: 135px; }
+      .char-slot img { max-height: 200px; }
+    }
+
+    .dialogue-box {
+      background: rgba(6, 12, 24, 0.94);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      min-height: 125px;
+    }
+
+    .speaker {
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 6px;
+      font-size: 14px;
+    }
+
+    .dialogue-text {
+      font-size: 15px;
+      line-height: 1.6;
+      min-height: 52px;
+    }
+
+    .choices {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .inventory-box {
+      background: rgba(6, 12, 24, 0.94);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .inventory-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+
+    .inv-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* 覆蓋層（開始 / 密碼鎖 / 頻率解謎 / 結局） */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 7, 15, 0.88);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+      padding: 16px;
+    }
+
+    .overlay.active { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 520px;
+      background: #0b1628;
+      border: 1px solid var(--accent);
+      border-radius: 12px;
+      padding: 22px;
+      text-align: center;
+    }
+
+    .modal h2 { margin-top: 0; color: var(--accent); }
+
+    .code-input {
+      font-size: 22px;
+      letter-spacing: 8px;
+      text-align: center;
+      width: 180px;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid var(--accent);
+      background: #060d19;
+      color: #fff;
+      margin: 12px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-shell">
+    <div class="hud-top">
+      <div class="hud-title">LAST SIGNAL：最後訊號</div>
+      <div class="hud-stats">
+        <span id="stageLabel">關卡：尚未開始</span>
+        <div class="energy-bar-wrap">
+          <span>能源</span>
+          <div class="energy-bar"><div class="energy-fill" id="energyFill"></div></div>
+          <span id="energyText">100%</span>
+        </div>
+        <button class="btn" onclick="openStageModal('restart')">重新開始</button>
+      </div>
+    </div>
+
+    <div class="mission-banner" id="missionText">
+      任務提示：西元 2147 年，收到廢棄研究中心的神祕訊號。點擊「開始探索」展開行動。
+    </div>
+
+    <div class="stage">
+      <canvas id="sceneCanvas" width="1120" height="520"></canvas>
+
+      <div class="characters-layer">
+        <div class="char-slot speaking" id="maleSlot">
+          <img id="maleImg" alt="男主角" />
+          <div class="char-name-tag">雷恩（男主角）</div>
+        </div>
+        <div class="char-slot" id="femaleSlot">
+          <img id="femaleImg" alt="女主角" />
+          <div class="char-name-tag">艾琳（女主角）</div>
+        </div>
+      </div>
+
+      <div class="hotspots" id="hotspots"></div>
+
+      <div class="bottom-panel">
+        <div class="dialogue-box">
+          <div class="speaker" id="speakerName">系統通訊</div>
+          <div class="dialogue-text" id="dialogueText">按下「開始探索」前往廢棄城市。</div>
+          <div class="choices" id="choices">
+            <button class="btn btn-primary" onclick="startGame()">開始探索</button>
+          </div>
+        </div>
+
+        <div class="inventory-box">
+          <div class="inventory-title">生存背包與線索</div>
+          <ul class="inv-list" id="invList">
+            <li style="color: var(--text-muted);">尚未收集物品</li>
+          </ul>
+          <div style="margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap;">
+            <label class="btn" style="font-size:11px; padding:4px 8px;">
+              換男角圖<input type="file" accept="image/*" hidden onchange="loadLocalChar(event, 'male')" />
+            </label>
+            <label class="btn" style="font-size:11px; padding:4px 8px;">
+              換女角圖<input type="file" accept="image/*" hidden onchange="loadLocalChar(event, 'female')" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彈窗：密碼鎖 / 頻率解謎 / 結局 -->
+  <div class="overlay" id="modalOverlay">
+    <div class="modal" id="modalContent"></div>
+  </div>
+
+  <script>
+    // 預設嘗試載入附加圖片；若環境限制無法直接讀取，可使用右下角「換男角圖/換女角圖」選取本機圖片
+    const MALE_SRC = "26-11月-30-09-09-28-16.jpg";
+    const FEMALE_SRC = "26-11月-30-09-09-13-24.jpg";
+
+    const state = {
+      stage: 0,
+      energy: 100,
+      items: [],
+      clue1: false,
+      clue2: false,
+      doorUnlocked: false,
+      freqSolved: false,
+      checked: {}
+    };
+
+    const maleImg = document.getElementById("maleImg");
+    const femaleImg = document.getElementById("femaleImg");
+
+    function applyTransparentBg(imgEl, src) {
+      const temp = new Image();
+      temp.crossOrigin = "anonymous";
+      temp.onload = () => {
+        const c = document.createElement("canvas");
+        c.width = temp.width;
+        c.height = temp.height;
+        const ctx = c.getContext("2d");
+        ctx.drawImage(temp, 0, 0);
+        try {
+          const imgData = ctx.getImageData(0, 0, c.width, c.height);
+          const d = imgData.data;
+          for (let i = 0; i < d.length; i += 4) {
+            if (d[i] > 235 && d[i + 1] > 235 && d[i + 2] > 235) {
+              d[i + 3] = 0;
+            }
+          }
+          ctx.putImageData(imgData, 0, 0);
+          imgEl.src = c.toDataURL("image/png");
+        } catch (e) {
+          imgEl.src = src;
+        }
+      };
+      temp.onerror = () => {
+        imgEl.src = src;
+      };
+      temp.src = src;
+    }
+
+    function loadLocalChar(event, role) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        applyTransparentBg(role === "male" ? maleImg : femaleImg, e.target.result);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    applyTransparentBg(maleImg, MALE_SRC);
+    applyTransparentBg(femaleImg, FEMALE_SRC);
+
+    function setSpeaker(role, name, text, buttons = []) {
+      document.getElementById("maleSlot").classList.toggle("speaking", role === "male");
+      document.getElementById("femaleSlot").classList.toggle("speaking", role === "female");
+      document.getElementById("speakerName").textContent = name;
+      document.getElementById("dialogueText").textContent = text;
+      const choicesEl = document.getElementById("choices");
+      choicesEl.innerHTML = "";
+      buttons.forEach((b) => {
+        const btn = document.createElement("button");
+        btn.className = "btn " + (b.primary ? "btn-primary" : "");
+        btn.textContent = b.label;
+        btn.onclick = b.onClick;
+        choicesEl.appendChild(btn);
+      });
+    }
+
+    function changeEnergy(delta) {
+      state.energy = Math.max(0, Math.min(100, state.energy + delta));
+      document.getElementById("energyFill").style.width = state.energy + "%";
+      document.getElementById("energyText").textContent = state.energy + "%";
+      if (state.energy <= 0) {
+        showEnding("能源耗盡 — 訊號中斷", "兩人在黑暗的廢墟中失去能源供應，神祕訊號隨之沉寂。", false);
+      }
+    }
+
+    function addItem(name) {
+      if (!state.items.includes(name)) {
+        state.items.push(name);
+        renderInventory();
+      }
+    }
+
+    function renderInventory() {
+      const list = document.getElementById("invList");
+      if (state.items.length === 0) {
+        list.innerHTML = '<li style="color: var(--text-muted);">尚未收集物品</li>';
+        return;
+      }
+      list.innerHTML = state.items.map((it) => `<li>• ${it}</li>`).join("");
+    }
+
+    function drawScene() {
+      const canvas = document.getElementById("sceneCanvas");
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      if (state.stage === 1) {
+        grad.addColorStop(0, "#0b192c");
+        grad.addColorStop(1, "#050911");
+      } else if (state.stage === 2) {
+        grad.addColorStop(0, "#072136");
+        grad.addColorStop(1, "#040c16");
+      } else {
+        grad.addColorStop(0, "#0c2444");
+        grad.addColorStop(1, "#03070e");
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // 建築剪影與科幻網格
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.12)";
+      ctx.lineWidth = 1;
+      for (let x = 0; x < canvas.width; x += 64) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, canvas.height);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+      const towers = [60, 190, 340, 720, 880, 1010];
+      towers.forEach((x, idx) => {
+        const h = 140 + (idx % 3) * 65;
+        ctx.fillRect(x, canvas.height - h - 60, 95, h);
+      });
+      ctx.fillStyle = "#09111e";
+      ctx.fillRect(0, canvas.height - 60, canvas.width, 60);
+    }
+
+    function startGame() {
+      state.stage = 1;
+      state.energy = 100;
+      state.items = [];
+      state.clue1 = false;
+      state.clue2 = false;
+      state.doorUnlocked = false;
+      state.freqSolved = false;
+      state.checked = {};
+      renderInventory();
+      changeEnergy(0);
+      loadStage1();
+    }
+
+    function loadStage1() {
+      state.stage = 1;
+      drawScene();
+      document.getElementById("stageLabel").textContent = "關卡：第一關 — 廢棄城市";
+      document.getElementById("missionText").textContent =
+        "任務提示：搜尋廢棄城市場景，取得「研究員通行卡」與密碼線索，再前往秘密研究所。";
+
+      setSpeaker(
+        "male",
+        "雷恩",
+        "2147 年的酸雨把這座城市洗得只剩殘骸。艾琳，訊號源就在前方的地下研究所，我們先找物資與線索。",
+        []
+      );
+
+      const hs = document.getElementById("hotspots");
+      hs.innerHTML = "";
+
+      const spots = [
+        {
+          id: "car",
+          label: "搜查廢棄裝甲車",
+          action: () => {
+            changeEnergy(-8);
+            addItem("微型電池組（+15%能源）");
+            changeEnergy(15);
+            state.clue1 = true;
+            setSpeaker("female", "艾琳", "這裡有備用電池！而且車門旁刻著『前兩碼：47』，應該是安全門密碼線索。");
+          }
+        },
+        {
+          id: "terminal",
+          label: "檢查通訊中繼站",
+          action: () => {
+            changeEnergy(-10);
+            addItem("研究員通行卡");
+            setSpeaker("male", "雷恩", "找到一張未失效的研究員通行卡，有了它就能靠近研究所深處了。");
+          }
+        },
+        {
+          id: "shelter",
+          label: "探索避難所殘骸",
+          action: () => {
+            changeEnergy(-10);
+            addItem("急救包");
+            setSpeaker("female", "艾琳", "收好急救包，在末日裡多一份補給就多一分勝算。");
+          }
+        }
+      ];
+
+      spots.forEach((s) => {
+        const b = document.createElement("button");
+        b.className = "hotspot-btn";
+        b.textContent = s.label;
+        b.onclick = () => {
+          b.disabled = true;
+          s.action();
+          checkStage1Next();
+        };
+        hs.appendChild(b);
+      });
+    }
+
+    function checkStage1Next() {
+      const hasPass = state.items.includes("研究員通行卡");
+      if (hasPass && state.clue1) {
+        setSpeaker(
+          "female",
+          "艾琳",
+          "通行卡和密碼前兩碼都拿到了，我們進入第二關「秘密研究所」吧！",
+          [{ label: "前往第二關：秘密研究所", primary: true, onClick: loadStage2 }]
+        );
+      }
+    }
+
+    function loadStage2() {
+      state.stage = 2;
+      drawScene();
+      document.getElementById("stageLabel").textContent = "關卡：第二關 — 秘密研究所";
+      document.getElementById("missionText").textContent =
+        "任務提示：調查休眠艙取得完整密碼（4729），開啟電子門並完成頻率校準解謎。";
+
+      setSpeaker(
+        "female",
+        "艾琳",
+        "研究所內部還在運作！前方有電子安全門與通訊主機，先找找密碼後兩碼吧。"
+      );
+
+      const hs = document.getElementById("hotspots");
+      hs.innerHTML = `
+        <button class="hotspot-btn" onclick="findSecondCode()">調查冷凍休眠艙</button>
+        <button class="hotspot-btn" onclick="openDoorModal()">破解電子門密碼</button>
+        <button class="hotspot-btn" onclick="openFreqModal()">校準訊號頻率</button>
+      `;
+    }
+
+    function findSecondCode() {
+      changeEnergy(-8);
+      state.clue2 = true;
+      setSpeaker(
+        "male",
+        "雷恩",
+        "休眠艙面板顯示『後兩碼：29』。結合之前的 47，完整密碼就是 4729！"
+      );
+    }
+
+    function openDoorModal() {
+      const overlay = document.getElementById("modalOverlay");
+      const box = document.getElementById("modalContent");
+      box.innerHTML = `
+        <h2>B3 電子安全門</h2>
+        <p>請輸入 4 位數安全密碼（提示：第一關線索 + 休眠艙線索）：</p>
+        <input id="doorCodeInput" class="code-input" maxlength="4" placeholder="----" />
+        <div>
+          <button class="btn btn-primary" onclick="verifyDoorCode()">確認解鎖</button>
+          <button class="btn" onclick="closeModal()">關閉</button>
+        </div>
+      `;
+      overlay.classList.add("active");
+    }
+
+    function verifyDoorCode() {
+      const val = document.getElementById("doorCodeInput").value.trim();
+      if (val === "4729") {
+        state.doorUnlocked = true;
+        closeModal();
+        setSpeaker("female", "艾琳", "電子門解鎖了！現在去校準通訊主機的訊號頻率。");
+        checkStage2Next();
+      } else {
+        changeEnergy(-10);
+        alert("密碼錯誤，警報觸發導致能源消耗 10%！");
+      }
+    }
+
+    function openFreqModal() {
+      const overlay = document.getElementById("modalOverlay");
+      const box = document.getElementById("modalContent");
+      box.innerHTML = `
+        <h2>訊號頻率校準</h2>
+        <p>將頻率滑桿調整至 <strong>78 MHz</strong>（±2 MHz 內）以鎖定研究資料：</p>
+        <input id="freqSlider" type="range" min="50" max="100" value="55" style="width:80%;" oninput="document.getElementById('freqVal').textContent=this.value+' MHz'" />
+        <div id="freqVal" style="margin:10px 0; font-size:18px; color:#38bdf8;">55 MHz</div>
+        <button class="btn btn-primary" onclick="verifyFreq()">鎖定頻率</button>
+        <button class="btn" onclick="closeModal()">關閉</button>
+      `;
+      overlay.classList.add("active");
+    }
+
+    function verifyFreq() {
+      const f = Number(document.getElementById("freqSlider").value);
+      if (Math.abs(f - 78) <= 2) {
+        state.freqSolved = true;
+        addItem("《方舟黎明》研究資料");
+        closeModal();
+        setSpeaker("male", "雷恩", "頻率鎖定！我們拿到了關鍵研究資料，準備前往第三關的訊號發射器。");
+        checkStage2Next();
+      } else {
+        changeEnergy(-8);
+        alert("頻率未對準，干擾導致能源消耗 8%！");
+      }
+    }
+
+    function checkStage2Next() {
+      if (state.doorUnlocked && state.freqSolved) {
+        setSpeaker(
+          "female",
+          "艾琳",
+          "安全門與資料都完成了，最後訊號發射器就在前方！",
+          [{ label: "前往第三關：最後訊號", primary: true, onClick: loadStage3 }]
+        );
+      }
+    }
+
+    function loadStage3() {
+      state.stage = 3;
+      drawScene();
+      document.getElementById("stageLabel").textContent = "關卡：第三關 — 最後訊號";
+      document.getElementById("missionText").textContent =
+        "任務提示：操作訊號發射器，根據收集的資料與剩餘能源做出最終決定。";
+      document.getElementById("hotspots").innerHTML = "";
+
+      setSpeaker(
+        "male",
+        "雷恩",
+        "這就是最後訊號發射器了。我們要把研究資料廣播給其他倖存者，還是封存座標？",
+        [
+          {
+            label: "廣播《方舟黎明》資料與安全座標",
+            primary: true,
+            onClick: () => {
+              const hasData = state.items.includes("《方舟黎明》研究資料");
+              if (hasData && state.energy >= 40) {
+                showEnding(
+                  "結局 A：希望的黎明（真結局）",
+                  "憑藉充足能源與完整研究資料，訊號成功穿越風暴，指引各地倖存者走向新家園。",
+                  true
+                );
+              } else {
+                showEnding(
+                  "結局 B：孤獨的守望",
+                  "訊號微弱地傳了出去，但缺乏足夠能源或完整資料，兩人決定繼續守望等待下一次機會。",
+                  true
+                );
+              }
+            }
+          },
+          {
+            label: "啟動高功率脈衝清除干擾並封存",
+            onClick: () => {
+              showEnding(
+                "結局 C：失控的迴響",
+                "高功率脈衝引發設備過載，雖然切斷了未知干擾，但發射器也在火花中損毀。",
+                false
+              );
+            }
+          }
+        ]
+      );
+    }
+
+    function showEnding(title, desc, isWin) {
+      const overlay = document.getElementById("modalOverlay");
+      const box = document.getElementById("modalContent");
+      box.innerHTML = `
+        <h2 style="color: ${isWin ? "var(--success)" : "var(--danger)"}">${title}</h2>
+        <p style="line-height:1.6;">${desc}</p>
+        <p style="font-size:13px; color:var(--text-muted);">剩餘能源：${state.energy}%｜已收集物品：${state.items.length} 項</p>
+        <button class="btn btn-primary" onclick="closeModal(); startGame();">重新開始遊戲</button>
+      `;
+      overlay.classList.add("active");
+    }
+
+    function openStageModal() {
+      startGame();
+    }
+
+    function closeModal() {
+      document.getElementById("modalOverlay").classList.remove("active");
+    }
+
+    drawScene();
+  </script>
+</body>
+</html>
